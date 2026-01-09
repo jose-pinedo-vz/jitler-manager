@@ -52,33 +52,35 @@ def obtener_metricas_gpu():
     return datos_gpu
 
 def mostrar_tablero(cpu_ram, gpu):
-    """Imprime los datos de forma armónica y limpia."""
-    limpiar_pantalla()
-    print("="*40)
-    print(f"{'JITLER MANAGER - VICTUS HEALTH':^40}")
-    print("="*40)
     
-    # Sección CPU/RAM
-    print(f" CPU: {cpu_ram['cpu_uso']:>5}%  |  Temp: {cpu_ram['cpu_temp']}°C")
-    print(f" RAM: {cpu_ram['ram_porcentaje']:>5}%  |  Uso:  {cpu_ram['ram_usada']:.2f}/{cpu_ram['ram_total']:.2f} GB")
-    
-    print("-"*40)
-
     if "error" not in gpu:
-        print(f" GPU: {gpu['gpu_uso']:>5}%  |  Temp: {gpu['gpu_temp']}°C")
-        print(f" VRAM: {gpu['vram_usada']:.2f} MB")
+        gputPorncent = f" GPU: {gpu['gpu_uso']:>5}%"
+        gpuTemp = f"{gpu['gpu_temp']}°C"
+        vRamUsed = f" VRAM: {gpu['vram_usada']:.2f} MB"
     else:
-        print(f" GPU: No detectada ({gpu['error']})")
-    
-    print("="*40)
-    print(" Presiona Ctrl+C para salir...")
+        gputPorncent = "None"
+        gpuTemp = "None"
+        vRamUsed = "None"
 
-if __name__ == "__main__":
-    try:
-        while True:
-            datos_cr = obtener_metricas_cpu_ram()
-            datos_g = obtener_metricas_gpu()
-            mostrar_tablero(datos_cr, datos_g)
-            time.sleep(2) # Pausa armónica
-    except KeyboardInterrupt:
-        print("\n[!] Monitoreo detenido por el usuario.")
+        
+    
+    cpuPorcent = f" CPU: {cpu_ram['cpu_uso']:>5}%"
+    cpuTemp = f"Temp: {cpu_ram['cpu_temp']}°C"
+
+    ramUsed = f"{cpu_ram['ram_porcentaje']:>5}%"
+    ramPorcent = f"{cpu_ram['ram_usada']:.2f}/{cpu_ram['ram_total']:.2f} GB"
+
+    return cpuPorcent, cpuTemp, ramUsed, ramPorcent, gputPorncent, gpuTemp, vRamUsed
+
+
+
+
+# if __name__ == "__main__":
+#     try:
+#         while True:
+#             datos_cr = obtener_metricas_cpu_ram()
+#             datos_g = obtener_metricas_gpu()
+#             mostrar_tablero(datos_cr, datos_g)
+#             time.sleep(2) # Pausa armónica
+#     except KeyboardInterrupt:
+#         print("\n[!] Monitoreo detenido por el usuario.")
