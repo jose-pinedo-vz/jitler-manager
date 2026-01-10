@@ -115,11 +115,7 @@ class JitlerHUD(ctk.CTk):
             print(f"Error al actualizar el HUD: {e}")
 
 
-if __name__ == "__main__":
+def HUD():
     app = JitlerHUD()
-    app.config(bg='black') 
-    try:
-        app.mainloop()
-    except KeyboardInterrupt:
-        print("\n[!] Cerrando JitlerManager de forma segura...")
-        app.destroy()
+    app.config(bg='black')
+    return app
