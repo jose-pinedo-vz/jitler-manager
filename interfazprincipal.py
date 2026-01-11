@@ -2,6 +2,7 @@ import customtkinter as ctk
 import time
 
 import monitor as mn
+import GestioDB as gdb
 
 class JitlerHUD(ctk.CTk):
     def __init__(self):
@@ -75,12 +76,12 @@ class JitlerHUD(ctk.CTk):
         )
         self.info_Vram.pack(anchor="w", pady=2)
 
-        self.btn_exit = ctk.CTkButton(
-            self, text="[X]", width=30, height=20, 
-            fg_color="transparent", text_color="gray",
-            hover_color="#333333", command=self.destroy
-        )
-        self.btn_exit.place(relx=0.85, rely=0.05)
+        # self.btn_exit = ctk.CTkButton(
+        #     self, text="[X]", width=30, height=20, 
+        #     fg_color="transparent", text_color="gray",
+        #     hover_color="#333333", command=self.destroy
+        # )
+        # self.btn_exit.place(relx=0.85, rely=0.05)
 
         self.actualizar_interfaz()
 
@@ -109,10 +110,18 @@ class JitlerHUD(ctk.CTk):
             # 3. EL TRUCO MAESTRO: Programar la siguiente actualización
             # 1000 milisegundos = 1 segundos. 
             # Esto le dice a Python: "Dibuja la ventana y en 1 seg vuelve aquí"
-            self.after(1000, self.actualizar_interfaz)
+            self.update_id = self.after(1000, self.actualizar_interfaz)
+            gdb.recibirDatos(datos_cr['cpu_temp'], datos_g['gpu_temp'])
+
 
         except Exception as e:
             print(f"Error al actualizar el HUD: {e}")
+
+    def destroy(self):
+        # Si el reloj está activo, lo apagamos antes de destruir la ventana
+        if hasattr(self, 'update_id'):
+            self.after_cancel(self.update_id)
+        super().destroy()
 
 
 def HUD():
