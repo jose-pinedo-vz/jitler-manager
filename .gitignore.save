@@ -1,0 +1,18 @@
+# Python - Archivos temporales de compilación
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Entorno Virtual (Lo que mencionaste)
+venv/
+ENV/
+env/
+
+
+
+# Archivos de configuración de editores (VS Code, etc)
+.vscode/
+.idea/
+
+# Logs de errores
+*.log
