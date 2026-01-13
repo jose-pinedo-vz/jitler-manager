@@ -122,6 +122,7 @@ class JitlerHUD(ctk.CTk):
         if hasattr(self, 'update_id'):
             self.after_cancel(self.update_id)
         super().destroy()
+        gdb.mostrar_reporte_debug()
 
 
 def HUD():
