@@ -7,6 +7,7 @@ from matplotlib.figure import Figure
 
 import plotly.graph_objects as go
 import pandas as pd
+import matplotlib.ticker as ticker
 
 import interfazprincipal as ip
 import GestioDB as gdb
@@ -50,11 +51,17 @@ class PanelControl(ctk.CTk):
                                       font=FUENTE_BOTONES, height=40)
         self.btn_home.pack(pady=10, padx=10)
 
-        self.btn_settings = ctk.CTkButton(self.sidebar_frame, text="CPU HISTORIAL", 
+        self.btn_cpu = ctk.CTkButton(self.sidebar_frame, text="CPU HISTORIAL", 
                                           fg_color="transparent", text_color="white",
                                           hover_color=self.VERDE, command=self.mostrar_historial_cpu,
                                           font=FUENTE_BOTONES, height=40)
-        self.btn_settings.pack(pady=10, padx=10)
+        self.btn_cpu.pack(pady=10, padx=10)
+
+        self.btn_gpu = ctk.CTkButton(self.sidebar_frame, text="GPU HISTORIAL", 
+                                          fg_color="transparent", text_color="white",
+                                          hover_color=self.VERDE, command=self.mostrar_historial_gpu,
+                                          font=FUENTE_BOTONES, height=40)
+        self.btn_gpu.pack(pady=10, padx=10)
 
         self.btn_settings = ctk.CTkButton(self.sidebar_frame, text="AJUSTES", 
                                           fg_color="transparent", text_color="white",
@@ -157,16 +164,9 @@ class PanelControl(ctk.CTk):
     
 
     def mostrar_historial_cpu(self):
-        # 1. Limpieza total del contenedor
         for widget in self.content_frame.winfo_children():
             widget.destroy()
 
-        import sqlite3
-        import matplotlib.pyplot as plt
-        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-        import customtkinter as ctk
-
-        # 2. Obtención de datos (Tu lógica original)
         try:
             conexion = sqlite3.connect("jitler_monitor.db")
             cursor = conexion.cursor()
@@ -189,67 +189,152 @@ class PanelControl(ctk.CTk):
         cpu_max = [r[1] for r in registros]
         cpu_avg = [r[2] for r in registros]
 
-        # --- 🛠️ INGENIERÍA DE AJUSTE PARA EVITAR CORTES ---
-        
-        # Forzamos a la interfaz a calcular su tamaño real antes de seguir
         self.update_idletasks() 
         
-        # Medimos el espacio disponible en píxeles
-        ancho_px = self.content_frame.winfo_width()
-        alto_px = self.content_frame.winfo_height()
+        ancho_real = self.content_frame.winfo_width()
+        alto_real = self.content_frame.winfo_height()
+        # Bajamos un poco el multiplicador para asegurar que no toque bordes
+        ancho_px = int(ancho_real * 1)
+        alto_px = int(alto_real * 0.90) 
 
-        # Si la ventana aún no se renderiza (valor <= 1), usamos un tamaño seguro por defecto
-        if ancho_px <= 1: ancho_px, alto_px = 800, 400
+        if ancho_px <= 1: ancho_px, alto_px = 500, 200
 
-        # Convertimos píxeles a pulgadas (DPI 100) restando márgenes de seguridad (padx/pady)
-        f_ancho = (ancho_px - 60) / 100
-        f_alto = (alto_px - 60) / 100
+        f_ancho = (ancho_px - 60) / 99
+        f_alto = (alto_px - 60) / 99
 
-        # 3. Creación de la figura con el tamaño exacto del marco
         fig, ax = plt.subplots(figsize=(f_ancho, f_alto), dpi=100, facecolor='#242424')
         ax.set_facecolor('#242424') 
 
-        # Tu estilo de gráfica
         ax.plot(ids, cpu_max, label="CPU Máxima", color="#ff5555", linewidth=2, marker='o', markersize=4)
         ax.plot(ids, cpu_avg, label="CPU Promedio", color="#50fa7b", linewidth=2, marker='s', markersize=4)
 
-        # Configuración de textos (Colores para tema oscuro)
+        # --- MEJORA 1: ESCALA DE 10 EN 10 ---
+        # Esto fuerza al eje Y a saltar de 10 en 10
+        ax.yaxis.set_major_locator(ticker.MultipleLocator(10))
+        # Para el eje X (Sesiones), forzamos que sean enteros
+        ax.xaxis.set_major_locator(ticker.MaxNLocator(integer=True))
+
         ax.set_title("Historial de Temperatura CPU", color="white", fontsize=12, pad=10)
         ax.set_xlabel("ID de Sesión", color="white", fontsize=10)
         ax.set_ylabel("Temperatura (°C)", color="white", fontsize=10)
-        ax.set_ylim(10, 105)
+        ax.set_ylim(10, 110) # Subimos a 110 para que el 100 se vea cómodo
+        
         ax.grid(True, linestyle="--", alpha=0.3, color="gray")
         ax.tick_params(colors='white', labelsize=9)
 
-        # Leyenda
         leg = ax.legend(facecolor='#242424', edgecolor='white', labelcolor='white', fontsize=9)
         leg.get_frame().set_alpha(0.5)
 
-        # 4. Ajuste final automático de márgenes internos
-        fig.tight_layout()
+        # --- MEJORA 2: AJUSTE DE MÁRGENES MANUAL ---
+        # subplots_adjust es más potente que tight_layout en estos casos.
+        # left=0.12 le da un 12% de espacio a la izquierda para los números.
+        fig.subplots_adjust(left=0.12, right=0.95, top=0.90, bottom=0.15)
 
-        # 5. Renderizado en CustomTkinter
         canvas = FigureCanvasTkAgg(fig, master=self.content_frame)
         canvas.draw()
         
         widget_canvas = canvas.get_tk_widget()
-        # Quitamos el expand=True si queremos control absoluto, 
-        # pero con fill="both" y expand=True se adapta mejor
-        widget_canvas.pack(fill="both", expand=True, padx=10, pady=10)
-
-        # Liberar memoria
+        widget_canvas.pack(
+            side="top",     
+            anchor="nw",    
+            padx=20,         
+            pady=10,
+            expand=True,    
+            fill="none"   
+        )
         plt.close(fig)
 
+    def mostrar_historial_gpu(self):
+        # 1. Limpieza idéntica
+        for widget in self.content_frame.winfo_children():
+            widget.destroy()
 
-        # ancho = self.winfo_width()
-        # alto = self.winfo_height()
+        import sqlite3
+        import matplotlib.pyplot as plt
+        import matplotlib.ticker as ticker
+        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+        import customtkinter as ctk
 
-        # # 2. Forzamos un redibujado interno de Tkinter
-        # self.update_idletasks()
+        # 2. Obtención de datos (Cambiamos solo los campos a GPU)
+        try:
+            conexion = sqlite3.connect("jitler_monitor.db")
+            cursor = conexion.cursor()
+            cursor.execute("""
+                SELECT id, gpu_max, gpu_avg
+                FROM Sessions
+                ORDER BY id ASC
+            """)
+            registros = cursor.fetchall()
+            conexion.close()
+        except sqlite3.Error as e:
+            ctk.CTkLabel(self.content_frame, text=f"Error: {e}", text_color="red").pack(pady=20)
+            return
 
-        # # 3. Agrandamos un píxel y luego volvemos (o lo dejamos así)
-        # # Esto 'despierta' al gestor de ventanas de Fedora
-        # self.geometry(f"{ancho + 1}x{alto + 1}")
+        if not registros:
+            ctk.CTkLabel(self.content_frame, text="No hay datos para mostrar.").pack(pady=30)
+            return
+
+        # Variables de datos para GPU
+        ids = [r[0] for r in registros]
+        gpu_max = [r[1] for r in registros]
+        gpu_avg = [r[2] for r in registros]
+
+        # 3. Lógica de dimensiones (Exactamente igual a tu CPU)
+        self.update_idletasks() 
+        
+        ancho_real = self.content_frame.winfo_width()
+        alto_real = self.content_frame.winfo_height()
+        
+        # Usamos tus mismos multiplicadores probados
+        ancho_px = int(ancho_real * 1)
+        alto_px = int(alto_real * 0.90) 
+
+        if ancho_px <= 1: ancho_px, alto_px = 500, 200
+
+        f_ancho = (ancho_px - 60) / 99
+        f_alto = (alto_px - 60) / 99
+
+        # 4. Creación de figura y estilo
+        fig, ax = plt.subplots(figsize=(f_ancho, f_alto), dpi=100, facecolor='#242424')
+        ax.set_facecolor('#242424') 
+
+        # Colores para GPU (Cian y Morado para diferenciar)
+        ax.plot(ids, gpu_max, label="GPU Máxima", color="#8be9fd", linewidth=2, marker='o', markersize=4)
+        ax.plot(ids, gpu_avg, label="GPU Promedio", color="#bd93f9", linewidth=2, marker='s', markersize=4)
+
+        # Mismas mejoras de escala que CPU
+        ax.yaxis.set_major_locator(ticker.MultipleLocator(10))
+        ax.xaxis.set_major_locator(ticker.MaxNLocator(integer=True))
+
+        ax.set_title("Historial de Temperatura GPU", color="white", fontsize=12, pad=10)
+        ax.set_xlabel("ID de Sesión", color="white", fontsize=10)
+        ax.set_ylabel("Temperatura (°C)", color="white", fontsize=10)
+        ax.set_ylim(10, 110) 
+        
+        ax.grid(True, linestyle="--", alpha=0.3, color="gray")
+        ax.tick_params(colors='white', labelsize=9)
+
+        leg = ax.legend(facecolor='#242424', edgecolor='white', labelcolor='white', fontsize=9)
+        leg.get_frame().set_alpha(0.5)
+
+        # --- EL SELLO DE CALIDAD: AJUSTE DE MÁRGENES ---
+        fig.subplots_adjust(left=0.12, right=0.95, top=0.90, bottom=0.15)
+
+        # 5. Integración final
+        canvas = FigureCanvasTkAgg(fig, master=self.content_frame)
+        canvas.draw()
+        
+        widget_canvas = canvas.get_tk_widget()
+        widget_canvas.pack(
+            side="top",     
+            anchor="nw",    
+            padx=20,         
+            pady=10,
+            expand=True,    
+            fill="none"   
+        )
+        plt.close(fig)
+
 
     def mostrar_settings(self):
         self.limpiar_contenido()
