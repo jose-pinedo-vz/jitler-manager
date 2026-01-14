@@ -78,10 +78,10 @@ def mostrar_reporte_debug():
         conexion.commit()
         conexion.close()
         
-        print("\n" + "="*40)
-        print(f"   SESIÓN #{stats_sesion['id_sesion']} GUARDADA EN DISCO")
-        print(f"   Duración: {duracion_min} min | Registros: {stats_sesion['conteo_lecturas']}")
-        print("="*40)
+        # print("\n" + "="*40)
+        # print(f"   SESIÓN #{stats_sesion['id_sesion']} GUARDADA EN DISCO")
+        # print(f"   Duración: {duracion_min} min | Registros: {stats_sesion['conteo_lecturas']}")
+        # print("="*40)
         
     except sqlite3.Error as e:
         print(f"Error al guardar en la base de datos: {e}")
@@ -118,4 +118,39 @@ def inicializar_base_de_datos():
 
     conexion.commit()
     conexion.close()
-    print("--- Base de datos 'jitler_monitor.db' lista y verificada ---")
+    # print("--- Base de datos 'jitler_monitor.db' lista y verificada ---")
+
+
+
+def registrar_alerta_db(cpu, gpu):
+    """
+    Registra una emergencia térmica en la tabla Alerts.
+    Se ejecuta en tiempo real cuando se cruzan los umbrales.
+    """
+    try:
+        conexion = sqlite3.connect("jitler_monitor.db")
+        cursor = conexion.cursor()
+        
+        timestamp_actual = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        
+        # Nota de Master: session_id puede ser None si la sesión aún no se guarda.
+        # Guardamos el ID actual o un marcador de 'Sesión en curso' (0 o None)
+        session_id = stats_sesion.get("id_sesion", None)
+
+        # Lógica para registrar qué componente disparó la alerta
+        if cpu >= 80:
+            cursor.execute('''
+                INSERT INTO Alerts (session_id, componente, temperatura_alcanzada, timestamp)
+                VALUES (?, ?, ?, ?)
+            ''', (session_id, "CPU", cpu, timestamp_actual))
+            
+        if gpu >= 90:
+            cursor.execute('''
+                INSERT INTO Alerts (session_id, componente, temperatura_alcanzada, timestamp)
+                VALUES (?, ?, ?, ?)
+            ''', (session_id, "GPU", gpu, timestamp_actual))
+
+        conexion.commit()
+        conexion.close()
+    except sqlite3.Error as e:
+        print(f"Error crítico al registrar alerta: {e}")

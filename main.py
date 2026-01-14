@@ -4,13 +4,13 @@ import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import sqlite3
 from matplotlib.figure import Figure
-
 import plotly.graph_objects as go
 import pandas as pd
 import matplotlib.ticker as ticker
 
 import interfazprincipal as ip
 import GestioDB as gdb
+import selccion_de_db as sld
 
 
 class PanelControl(ctk.CTk):
@@ -117,49 +117,60 @@ class PanelControl(ctk.CTk):
         return tarjeta
 
     def mostrar_home(self):
-        
         self.limpiar_contenido()
-        # label = ctk.CTkLabel(self.content_frame, text="BIENVENIDO AL SISTEMA JITLER", 
-        #                      font=("Monospace", 40, "bold"), text_color=self.VERDE)
-        # label.pack(pady=50)
-        # info = ctk.CTkLabel(self.content_frame, text="Estado del Monitoreo: ACTIVO", text_color="white")
-        # info.pack()
 
-        # self.limpiar_contenido()
-
-        # 1. TÍTULO DE LA SECCIÓN
+        # 1. TÍTULO
         self.label_bienvenida = ctk.CTkLabel(
             self.content_frame, text="RESUMEN DE SESIÓN", 
             font=("Monospace", 28, "bold"), text_color=self.VERDE
         )
         self.label_bienvenida.pack(pady=(20, 20), padx=30, anchor="w")
 
-        # 2. CONTENEDOR PARA LAS TARJETAS (Usamos un frame invisible para agruparlas)
+        # 2. TARJETAS (CPU, GPU, ESTADO)
         self.cards_container = ctk.CTkFrame(self.content_frame, fg_color="transparent")
         self.cards_container.pack(fill="x", padx=20)
-        
-        # Configuramos 3 columnas iguales
         self.cards_container.columnconfigure((0, 1, 2), weight=1)
 
-        # 3. CREACIÓN DE TARJETAS (Llamando a nuestra función maestra)
-        self.card_cpu = self.crear_tarjeta(self.cards_container, "MAX CPU TEMP", "0°C", self.AMBAR)
+        cpumax, gpumax = sld.obtener_records_historicos()
+        self.card_cpu = self.crear_tarjeta(self.cards_container, "MAX CPU TEMP", f"{cpumax} °C", self.AMBAR)
         self.card_cpu.grid(row=0, column=0, padx=10, sticky="nsew")
 
-        self.card_gpu = self.crear_tarjeta(self.cards_container, "MAX GPU TEMP", "0°C", self.AMBAR)
+        self.card_gpu = self.crear_tarjeta(self.cards_container, "MAX GPU TEMP", f"{gpumax} °C", self.AMBAR)
         self.card_gpu.grid(row=0, column=1, padx=10, sticky="nsew")
 
         self.card_status = self.crear_tarjeta(self.cards_container, "ESTADO", "STANDBY", self.VERDE)
         self.card_status.grid(row=0, column=2, padx=10, sticky="nsew")
 
-        # 4. RELOJ DE ACTIVIDAD
+
+
+        # 3. RELOJ DE ACTIVIDAD
         self.lbl_timer = ctk.CTkLabel(
             self.content_frame, text="Tiempo de monitoreo: 00:00:00", 
             font=("Monospace", 14), text_color="gray"
         )
-        self.lbl_timer.pack(pady=20)
+        self.lbl_timer.pack(pady=(20, 10))
 
-        # 5. EL BOTÓN MAESTRO (Ya lo tienes, solo asegúrate de que se dibuje aquí)
-        self.btn_ventanaMonitoreo.master = self.content_frame # Re-asignamos el padre si es necesario
+
+
+        # --- 4. TABLA DE ALERTAS (EL NUEVO COMPONENTE) ---
+        ctk.CTkLabel(self.content_frame, text="REGISTRO DE ALERTAS TÉRMICAS", 
+                     font=("Monospace", 20, "bold"), text_color="#ff5555").pack(pady=(10, 5), padx=40, anchor="w")
+
+        # Crear el contenedor con scroll para las alertas
+        self.tabla_alertas = ctk.CTkScrollableFrame(self.content_frame, fg_color="#1a1a1a", border_width=1, border_color="#333333")
+        # Al empaquetar, usamos 'expand=True' y 'fill="both"'
+        # Pero para que solo ocupe un porcentaje, jugamos con el PADDING
+        self.tabla_alertas.pack(
+            fill="both", 
+            expand=True, 
+            padx=40, 
+            pady=(10, 150) # El 100 abajo obliga a la tabla a dejar espacio libre
+        )
+
+        # Consultar la base de datos para llenar la tabla
+        self.cargar_alertas_en_tabla()
+
+        self.btn_ventanaMonitoreo.master = self.content_frame 
         self.btn_ventanaMonitoreo.place(relx=0.05, rely=0.95, anchor="sw")
     
 
@@ -379,6 +390,39 @@ class PanelControl(ctk.CTk):
         self.destroy() # Cierra la ventana
         import os
         os._exit(0) # Mata el proceso de Python por completo (Solución radical)
+
+    def cargar_alertas_en_tabla(self):
+        """
+        Docstring for cargar_alertas_en_tabla
+            tabal que muestra dodo lo que contiene la tabla de alert en home
+        :param self: Description
+        """
+        try:
+            conexion = sqlite3.connect("jitler_monitor.db")
+            cursor = conexion.cursor()
+            # Traemos las últimas 20 alertas para no saturar
+            cursor.execute("SELECT componente, temperatura_alcanzada, timestamp FROM Alerts ORDER BY id DESC LIMIT 20")
+            alertas = cursor.fetchall()
+            conexion.close()
+
+            if not alertas:
+                ctk.CTkLabel(self.tabla_alertas, text="No hay alertas registradas. Sistema estable.", text_color="gray").pack(pady=20)
+                return
+
+            # Cabecera de la tabla (opcional)
+            header = f"{'COMPONENTE':<15} | {'TEMP':<10} | {'FECHA Y HORA':<20}"
+            ctk.CTkLabel(self.tabla_alertas, text=header, font=("Monospace", 12, "bold"), text_color="white").pack(fill="x", padx=10)
+
+            # Insertar cada alerta como una fila
+            for comp, temp, time in alertas:
+                fila_texto = f"{comp:<15} | {temp:>5}°C     | {time}"
+                # Usamos un color rojizo para resaltar que es una alerta
+                label_fila = ctk.CTkLabel(self.tabla_alertas, text=fila_texto, font=("Monospace", 12), 
+                                          text_color="#ffb86c", anchor="w", justify="left")
+                label_fila.pack(fill="x", padx=10, pady=2)
+
+        except Exception as e:
+            print(f"Error al cargar tabla de alertas: {e}")
 
 if __name__ == "__main__":
     gdb.inicializar_base_de_datos()
